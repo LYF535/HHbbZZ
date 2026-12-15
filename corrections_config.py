@@ -20,6 +20,173 @@ from PhysicsTools.NanoAODTools.postprocessing.modules.common.muonScaleResProduce
 from kFactorProducer_Run3 import create_kfactor_producer
 
 
+# ============================================================
+# 1. Selected-electron SF products
+# ============================================================
+
+SELECTED_ELECTRON_SF_BRANCHES = {
+    "selectedElectronRecoSF":          "F",
+    "selectedElectronRecoSFUp":        "F",
+    "selectedElectronRecoSFDown":      "F",
+
+    "selectedElectronHZZIDSF":         "F",
+    "selectedElectronHZZIDSFUp":       "F",
+    "selectedElectronHZZIDSFDown":     "F",
+}
+
+
+def book_hzz_ele_sf_branches(out):
+    for name, dtype in SELECTED_ELECTRON_SF_BRANCHES.items():
+        out.branch(name, dtype)
+
+
+def fill_hzz_ele_sf_branches(
+    out,
+    reco_nominal,
+    reco_up,
+    reco_down,
+    id_nominal,
+    id_up,
+    id_down,
+):
+    values = {
+        "selectedElectronRecoSF":       reco_nominal,
+        "selectedElectronRecoSFUp":     reco_up,
+        "selectedElectronRecoSFDown":   reco_down,
+
+        "selectedElectronHZZIDSF":      id_nominal,
+        "selectedElectronHZZIDSFUp":    id_up,
+        "selectedElectronHZZIDSFDown":  id_down,
+    }
+
+    for name, value in values.items():
+        out.fillBranch(name, value)
+
+# ============================================================
+# 2. Selected-muon SF products
+# ============================================================
+
+SELECTED_MUON_SF_BRANCHES = {
+    "selectedMuonLowPtMVASF":       "F",
+    "selectedMuonLowPtMVASFUp":     "F",
+    "selectedMuonLowPtMVASFDown":   "F",
+}
+
+def book_lowptmva_mu_sf_branches(out):
+    for name, dtype in SELECTED_MUON_SF_BRANCHES.items():
+        out.branch(name, dtype)
+
+def fill_lowptmva_mu_sf_branches(
+    out,
+    nominal,
+    up,
+    down,
+):
+    values = {
+        "selectedMuonLowPtMVASF":      nominal,
+        "selectedMuonLowPtMVASFUp":    up,
+        "selectedMuonLowPtMVASFDown":  down,
+    }
+
+    for name, value in values.items():
+        out.fillBranch(name, value)
+
+
+# ============================================================
+# 3. Per-lepton source SFs
+# ============================================================
+
+PER_LEPTON_SOURCE_SF_BRANCHES = {
+    "Electron_HZZID_sf":     "nElectron",
+    "Electron_HZZID_sfUp":   "nElectron",
+    "Electron_HZZID_sfDown": "nElectron",
+    "Muon_LowPtMVA_sf":      "nMuon",
+    "Muon_LowPtMVA_sfUp":    "nMuon",
+    "Muon_LowPtMVA_sfDown":  "nMuon",
+}
+
+def book_per_lepton_source_sf_branches(out):
+    for name, len_var in PER_LEPTON_SOURCE_SF_BRANCHES.items():
+        out.branch(
+            name,
+            "F",
+            lenVar=len_var,
+            limitedPrecision=12,
+        )
+
+def fill_per_lepton_source_sf_branches(
+    out,
+    electron_sf,
+    electron_sf_up,
+    electron_sf_down,
+    muon_sf,
+    muon_sf_up,
+    muon_sf_down,
+):
+    values = {
+        "Electron_HZZID_sf":     electron_sf,
+        "Electron_HZZID_sfUp":   electron_sf_up,
+        "Electron_HZZID_sfDown": electron_sf_down,
+        "Muon_LowPtMVA_sf":      muon_sf,
+        "Muon_LowPtMVA_sfUp":    muon_sf_up,
+        "Muon_LowPtMVA_sfDown":  muon_sf_down,
+    }
+
+    for name, value in values.items():
+        out.fillBranch(name, value)
+# ============================================================
+# 4. Per-lepton data/MC scale factors
+#
+# Electron_dataMC    = electron reco SF * HZZ ID SF
+# Electron_dataMCUnc = relative uncertainty
+#
+# Muon_dataMC        = muon HZZ/Low-pT-MVA SF
+# Muon_dataMCUnc     = relative uncertainty
+# ============================================================
+
+def book_lepton_datamc_branches(out):
+    out.branch(
+        "Electron_dataMC",
+        "F",
+        lenVar="nElectron",
+        title="electron data/MC correction",
+        limitedPrecision=12,
+    )
+    out.branch(
+        "Electron_dataMCUnc",
+        "F",
+        lenVar="nElectron",
+        title="electron data/MC correction relative uncertainty",
+        limitedPrecision=12,
+    )
+    out.branch(
+        "Muon_dataMC",
+        "F",
+        lenVar="nMuon",
+        title="muon data/MC correction",
+        limitedPrecision=12,
+    )
+    out.branch(
+        "Muon_dataMCUnc",
+        "F",
+        lenVar="nMuon",
+        title="muon data/MC correction relative uncertainty",
+        limitedPrecision=12,
+    )
+
+def fill_lepton_datamc_branches(
+    out,
+    electron_sf,
+    electron_unc,
+    muon_sf,
+    muon_unc,
+):
+    out.fillBranch("Electron_dataMC", electron_sf)
+    out.fillBranch("Electron_dataMCUnc", electron_unc)
+
+    out.fillBranch("Muon_dataMC", muon_sf)
+    out.fillBranch("Muon_dataMCUnc", muon_unc)
+
 def get_electron_sf_2022(data_tag, isMC):
     """Get electron scale factor corrections for 2022."""
     if "pre_EE" in data_tag:
@@ -44,17 +211,6 @@ def get_electron_sf_2022(data_tag, isMC):
     eleSF.addCorrection(set_name, era, reco_wp, "sfup", "Reco_sfUp")
     eleSF.addCorrection(set_name, era, reco_wp, "sfdown", "Reco_sfDown")
     
-    # Cut-based ID SF
-    for wp in ["Veto", "Loose", "Medium", "Tight"]:
-        eleSF.addCorrection(set_name, era, wp, "sf", f"ID_{wp}_sf")
-        eleSF.addCorrection(set_name, era, wp, "sfup", f"ID_{wp}_sfUp")
-        eleSF.addCorrection(set_name, era, wp, "sfdown", f"ID_{wp}_sfDown")
-
-    # MVA ID (Iso / NoIso) SF
-    for wp in ["wp80iso", "wp90iso", "wp80noiso", "wp90noiso"]:
-        eleSF.addCorrection(set_name, era, wp, "sf", f"ID_{wp}_sf")
-        eleSF.addCorrection(set_name, era, wp, "sfup", f"ID_{wp}_sfUp")
-        eleSF.addCorrection(set_name, era, wp, "sfdown", f"ID_{wp}_sfDown")
     return eleSF
 
 
@@ -159,18 +315,6 @@ def get_electron_sf_2023(data_tag, isMC):
     eleSF.addCorrection(set_name, era, reco_wp, "sfup", "Reco_sfUp")
     eleSF.addCorrection(set_name, era, reco_wp, "sfdown", "Reco_sfDown")
     
-    # Cut-based ID SF
-    for wp in ["Veto", "Loose", "Medium", "Tight"]:
-        eleSF.addCorrection(set_name, era, wp, "sf", f"ID_{wp}_sf")
-        eleSF.addCorrection(set_name, era, wp, "sfup", f"ID_{wp}_sfUp")
-        eleSF.addCorrection(set_name, era, wp, "sfdown", f"ID_{wp}_sfDown")
-
-    # MVA ID (Iso / NoIso) SF
-    for wp in ["wp80iso", "wp90iso", "wp80noiso", "wp90noiso"]:
-        eleSF.addCorrection(set_name, era, wp, "sf", f"ID_{wp}_sf")
-        eleSF.addCorrection(set_name, era, wp, "sfup", f"ID_{wp}_sfUp")
-        eleSF.addCorrection(set_name, era, wp, "sfdown", f"ID_{wp}_sfDown")
-        
     return eleSF
 
 
@@ -253,9 +397,6 @@ def get_electron_scale_res_2023(data_tag, isMC, overwritePt):
 def get_electron_sf_2024(data_tag, isMC):
     """Get electron scale factor corrections for 2024 Prompt."""
 
-    # 2024 prompt uses split JSONs:
-    #   - electron_v1.json.gz      : reco SF
-    #   - electronID_v1.json.gz    : ID SF
     reco_id_json = "/cvmfs/cms-griddata.cern.ch/cat/metadata/EGM/Run3-24CDEReprocessingFGHIPrompt-Summer24-NanoAODv15/latest/electron.json.gz"
     
     era = "2024Prompt"
@@ -267,9 +408,8 @@ def get_electron_sf_2024(data_tag, isMC):
     set_name = "Electron-ID-SF"
 
     def reco_wp(pt):
-        # 2024 prompt: RecoBelow20 is still missing
         if pt < 20:
-            return None
+            return "RecoBelow20"
         elif pt <= 75:
             return "Reco20to75"
         else:
@@ -279,17 +419,8 @@ def get_electron_sf_2024(data_tag, isMC):
     eleRecoSF.addCorrection(set_name, era, reco_wp, "sfup", "Reco_sfUp")
     eleRecoSF.addCorrection(set_name, era, reco_wp, "sfdown", "Reco_sfDown")
 
-    # -------------------------
-    # ID SF
-    # -------------------------
-    eleIDSF = electronSF_natlib(reco_id_json)
 
-    for wp in ["wp80iso", "wp90iso", "wp80noiso", "wp90noiso"]:
-        eleIDSF.addCorrection(set_name, era, wp, "sf", f"ID_{wp}_sf")
-        eleIDSF.addCorrection(set_name, era, wp, "sfup", f"ID_{wp}_sfUp")
-        eleIDSF.addCorrection(set_name, era, wp, "sfdown", f"ID_{wp}_sfDown")
-
-    return eleRecoSF, eleIDSF
+    return eleRecoSF
 
 def get_electron_scale_res_2024(data_tag, isMC, overwritePt):
     """Get electron scale/resolution corrections for 2024."""
@@ -916,7 +1047,7 @@ def get_corrections_modules(year, data_tag, first_file, isMC, overwritePt, nanoV
         #modules.append(get_btag_sf_2023(data_tag, isMC))
     
     elif year == 2024:
-        modules.extend(get_electron_sf_2024(data_tag, isMC))
+        modules.append(get_electron_sf_2024(data_tag, isMC))
         modules.append(get_muon_sf_2024(data_tag, isMC))
         modules.append(get_muon_scale_res_2024(data_tag, isMC, overwritePt))
         modules.append(get_electron_scale_res_2024(data_tag, isMC, overwritePt))
