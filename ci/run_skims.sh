@@ -16,6 +16,21 @@ mkdir -p "$WORK"
 git clone -q https://github.com/cms-nanoAOD/nanoAOD-tools.git "$WORK/deps/NanoAODTools"
 git clone -q https://github.com/cms-cat/nanoAOD-tools-modules.git "$WORK/deps/NATModules"
 
+# Keep MELA v2.4.2 and backport only its COLLIER bootstrap from upstream PR #83.
+# HepForge can return an HTML response with HTTP 200 for the tarball URL.
+MELA_SOURCE="$WORK/deps/JHUGenMELA"
+COLLIER_ARCHIVE="MELA/COLLIER/collier-1.2.0.tar.gz"
+git clone -q https://github.com/JHUGen/JHUGenMELA.git "$MELA_SOURCE"
+git -C "$MELA_SOURCE" checkout -q --detach v2.4.2
+git -C "$MELA_SOURCE" checkout 632df75ab1dea14809e6e060886d23738e44bd54 -- \
+  MELA/COLLIER/setup.sh "$COLLIER_ARCHIVE"
+# COLLIER 1.2.0 source checksum from the Spack COLLIER package.
+(
+  cd "$MELA_SOURCE"
+  printf '%s  %s\n' e5b2def953d7f9f4f2cacd4616aa65c77e2b9adf7eed2ca3531b993e529fbafd \
+    "$COLLIER_ARCHIVE" | sha256sum --check
+)
+
 # NATModules includes Boost headers without declaring boost in its BuildFile, and
 # MuonScaRe.cc uses cout without <iostream>; lxplus hides both with system headers,
 # the container does not.
@@ -49,8 +64,8 @@ for side in base pr; do
 
   # Step 4: MELA package
   cd "$CMSSW_BASE/src/$PKG"
-  git clone https://github.com/JHUGen/JHUGenMELA.git JHUGenMELA
-  (cd JHUGenMELA; git checkout -b from-v242 v2.4.2; ./setup.sh)
+  cp -r "$MELA_SOURCE" JHUGenMELA
+  (cd JHUGenMELA && ./setup.sh)
 
   # Step 5: run the skim on each test input, with the MELA environment if the code provides it
   mkdir -p "/out/$side"
